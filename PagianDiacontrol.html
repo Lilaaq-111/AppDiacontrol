@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DiaControl — Diabetes IA Control</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;0,9..144,700;1,9..144,300&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --white:    #FAFCFE;
+      --off:      #F2F7FB;
+      --light:    #E4EEF6;
+      --border:   #D0E2EE;
+      --muted:    #7A9AB2;
+      --body:     #2C4A5E;
+      --dark:     #0F2535;
+      --blue:     #0077B6;
+      --sky:      #00B4D8;
+      --cyan:     #48CAE4;
+      --green:    #0A9856;
+      --red:      #D62828;
+      --font-h:   'Fraunces', Georgia, serif;
+      --font-b:   'Plus Jakarta Sans', sans-serif;
+      --radius:   12px;
+      --shadow:   0 2px 24px rgba(0,80,140,0.08);
+      --shadow-lg:0 8px 48px rgba(0,80,140,0.13);
+    }
+
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--white);
+      color: var(--body);
+      font-family: var(--font-b);
+      font-size: 16px;
+      line-height: 1.6;
+    }
+
+    /* ── ECG LINE ANIMATION ── */
+    .ecg-wrap {
+      width: 100%; overflow: hidden; height: 48px;
+      background: var(--dark);
+      position: relative;
+    }
+    .ecg-wrap svg { position: absolute; top: 0; left: 0; width: 200%; height: 100%; animation: ecgScroll 4s linear infinite; }
+    @keyframes ecgScroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+    /* ── NAV ── */
+    nav {
+      position: sticky; top: 0; z-index: 200;
+      background: rgba(250,252,254,0.95);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 3rem;
+      display: flex; align-items: center; justify-content: space-between;
+      height: 64px;
+      animation: navIn 0.6s ease both;
+    }
+    @keyframes navIn { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+
+    .nav-brand { display: flex; align-items: center; gap: 0.75rem; text-decoration: none; }
+    .nav-logo-mark {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--blue), var(--sky));
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--font-h); font-weight: 700; color: white; font-size: 1.1rem;
+      box-shadow: 0 4px 12px rgba(0,119,182,0.35);
+    }
+    .nav-name { font-family: var(--font-h); font-size: 1.2rem; font-weight: 700; color: var(--dark); letter-spacing: -0.01em; }
+    .nav-name span { color: var(--blue); }
+
+    .nav-links { display: flex; gap: 2rem; list-style: none; }
+    .nav-links a { color: var(--muted); text-decoration: none; font-size: 0.875rem; font-weight: 500; transition: color 0.2s; }
+    .nav-links a:hover { color: var(--blue); }
+
+    .nav-cta {
+      background: var(--blue); color: white;
+      padding: 0.5rem 1.3rem; border-radius: 100px;
+      font-size: 0.85rem; font-weight: 600;
+      text-decoration: none; transition: background 0.2s, transform 0.2s;
+    }
+    .nav-cta:hover { background: #005f92; transform: translateY(-1px); }
+
+    /* ── HERO ── */
+    .hero {
+      background: var(--dark);
+      position: relative; overflow: hidden;
+      padding: 6rem 3rem 5rem;
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 4rem; align-items: center;
+      max-width: 1280px; margin: 0 auto;
+    }
+
+    /* Cross/plus pattern background */
+    .hero::before {
+      content: '';
+      position: absolute; inset: 0;
+      background-image:
+        radial-gradient(circle at 70% 50%, rgba(0,180,216,0.08) 0%, transparent 60%),
+        url("data:image/svg+xml,%3Csvg width='40' height='40' viewBox='0 0 40 40' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%230077B6' fill-opacity='0.06'%3E%3Cpath d='M18 2h4v36h-4zM2 18h36v4H2z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+      pointer-events: none;
+    }
+
+    .hero-left { position: relative; z-index: 1; }
+
+    .hero-chip {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      background: rgba(0,180,216,0.12);
+      border: 1px solid rgba(0,180,216,0.3);
+      border-radius: 100px;
+      padding: 0.3rem 0.9rem;
+      font-size: 0.75rem; font-weight: 600;
+      color: var(--cyan); letter-spacing: 0.06em; text-transform: uppercase;
+      margin-bottom: 1.6rem;
+      animation: fadeUp 0.7s ease 0.2s both;
+    }
+    .chip-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); animation: blink 1.5s ease-in-out infinite; }
+    @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+    .hero-title {
+      font-family: var(--font-h);
+      font-size: clamp(2.8rem, 5vw, 4.5rem);
+      font-weight: 700;
+      color: var(--white);
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+      margin-bottom: 1.2rem;
+      animation: fadeUp 0.7s ease 0.35s both;
+    }
+    .hero-title em { font-style: italic; color: var(--cyan); font-weight: 300; }
+
+    .hero-slogan {
+      font-size: 0.9rem; font-style: italic;
+      color: var(--muted); margin-bottom: 1.4rem;
+      animation: fadeUp 0.7s ease 0.5s both;
+    }
+
+    .hero-desc {
+      font-size: 1rem; color: #8AAFCA; line-height: 1.75;
+      max-width: 480px; margin-bottom: 2.2rem;
+      animation: fadeUp 0.7s ease 0.6s both;
+    }
+
+    .hero-actions {
+      display: flex; gap: 1rem; flex-wrap: wrap;
+      animation: fadeUp 0.7s ease 0.75s both;
+    }
+    .btn-blue {
+      background: var(--blue); color: white;
+      padding: 0.8rem 2rem; border-radius: 100px;
+      font-weight: 600; font-size: 0.9rem;
+      text-decoration: none; border: none; cursor: pointer;
+      transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
+      box-shadow: 0 4px 20px rgba(0,119,182,0.4);
+    }
+    .btn-blue:hover { background: #005f92; transform: translateY(-2px); box-shadow: 0 8px 30px rgba(0,119,182,0.5); }
+    .btn-outline {
+      background: transparent; color: var(--cyan);
+      padding: 0.8rem 2rem; border-radius: 100px;
+      font-weight: 600; font-size: 0.9rem;
+      text-decoration: none; border: 1.5px solid rgba(72,202,228,0.4);
+      transition: border-color 0.2s, background 0.2s, transform 0.2s;
+    }
+    .btn-outline:hover { border-color: var(--cyan); background: rgba(72,202,228,0.08); transform: translateY(-2px); }
+
+    /* ── HERO CARD (right side) ── */
+    .hero-right { position: relative; z-index: 1; animation: fadeUp 0.8s ease 0.5s both; }
+
+    .medical-card {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 20px;
+      padding: 2rem;
+      backdrop-filter: blur(20px);
+    }
+
+    .card-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 1.5rem;
+    }
+    .card-patient { display: flex; align-items: center; gap: 0.8rem; }
+    .patient-avatar {
+      width: 44px; height: 44px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--blue), var(--sky));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.2rem;
+    }
+    .patient-name { font-weight: 600; color: white; font-size: 0.9rem; }
+    .patient-sub { font-size: 0.75rem; color: var(--muted); }
+
+    .status-badge {
+      display: flex; align-items: center; gap: 0.4rem;
+      background: rgba(10,152,86,0.15);
+      border: 1px solid rgba(10,152,86,0.3);
+      border-radius: 100px; padding: 0.3rem 0.7rem;
+      font-size: 0.72rem; font-weight: 600; color: #4ADE80;
+    }
+    .status-dot { width: 5px; height: 5px; border-radius: 50%; background: #4ADE80; animation: blink 1.5s ease-in-out infinite; }
+
+    .glucose-display {
+      text-align: center; margin-bottom: 1.5rem;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 14px; padding: 1.2rem;
+    }
+    .glucose-label { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.3rem; }
+    .glucose-num {
+      font-family: var(--font-h); font-size: 3rem; font-weight: 700;
+      color: white; line-height: 1;
+      animation: countUp 2s ease 1s both;
+    }
+    @keyframes countUp { from { opacity: 0; } to { opacity: 1; } }
+    .glucose-unit { font-size: 0.8rem; color: var(--muted); margin-top: 0.2rem; }
+    .glucose-status { font-size: 0.78rem; color: #4ADE80; font-weight: 600; margin-top: 0.3rem; }
+
+    .mini-stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.6rem; margin-bottom: 1.2rem; }
+    .mini-stat {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 10px; padding: 0.7rem;
+      text-align: center;
+    }
+    .mini-stat-icon { font-size: 1.1rem; margin-bottom: 0.2rem; }
+    .mini-stat-val { font-size: 0.85rem; font-weight: 600; color: white; }
+    .mini-stat-lbl { font-size: 0.65rem; color: var(--muted); }
+
+    .alert-strip {
+      display: flex; align-items: center; gap: 0.7rem;
+      background: rgba(214,40,40,0.1);
+      border: 1px solid rgba(214,40,40,0.25);
+      border-radius: 10px; padding: 0.7rem 1rem;
+      font-size: 0.8rem; color: #FCA5A5;
+      animation: slideIn 0.5s ease 2s both;
+    }
+    @keyframes slideIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+    .alert-icon { font-size: 1rem; flex-shrink: 0; }
+
+    /* ── TRUST BAND ── */
+    .trust-band {
+      background: var(--off); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+      padding: 1.2rem 3rem;
+      display: flex; align-items: center; justify-content: center; gap: 3rem;
+      flex-wrap: wrap;
+    }
+    .trust-item { display: flex; align-items: center; gap: 0.5rem; font-size: 0.82rem; color: var(--muted); font-weight: 500; }
+    .trust-icon { font-size: 1rem; }
+
+    /* ── STATS STRIP ── */
+    .stats-strip {
+      background: var(--blue);
+      display: grid; grid-template-columns: repeat(3, 1fr);
+    }
+    .stat-block {
+      padding: 2.5rem 2rem; text-align: center;
+      border-right: 1px solid rgba(255,255,255,0.15);
+    }
+    .stat-block:last-child { border-right: none; }
+    .stat-num {
+      font-family: var(--font-h); font-size: 3rem; font-weight: 700;
+      color: white; line-height: 1; display: block;
+    }
+    .stat-desc { font-size: 0.82rem; color: rgba(255,255,255,0.7); margin-top: 0.4rem; line-height: 1.4; }
+
+    /* ── GENERIC SECTION WRAPPER ── */
+    .section { padding: 6rem 3rem; max-width: 1280px; margin: 0 auto; }
+    .section-sm { padding: 5rem 3rem; }
+
+    .tag {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      font-size: 0.72rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
+      color: var(--blue); margin-bottom: 0.8rem;
+    }
+    .tag::before { content: ''; width: 20px; height: 2px; background: var(--blue); border-radius: 2px; }
+
+    h2.title {
+      font-family: var(--font-h); font-size: clamp(2rem, 4vw, 3rem);
+      font-weight: 700; color: var(--dark); line-height: 1.1;
+      letter-spacing: -0.02em; margin-bottom: 1rem;
+    }
+    h2.title em { font-style: italic; color: var(--blue); font-weight: 300; }
+
+    .subtitle { font-size: 1rem; color: var(--muted); max-width: 560px; line-height: 1.7; }
+
+    /* ── PROBLEMA ── */
+    .problema-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5rem; align-items: center; }
+
+    .riesgo-cards { display: flex; flex-direction: column; gap: 1rem; }
+    .riesgo-card {
+      background: var(--white); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 1.3rem 1.5rem;
+      display: flex; align-items: center; gap: 1.2rem;
+      box-shadow: var(--shadow);
+      transition: transform 0.25s, box-shadow 0.25s, border-color 0.25s;
+    }
+    .riesgo-card:hover { transform: translateX(6px); box-shadow: var(--shadow-lg); border-color: var(--blue); }
+    .riesgo-num { font-family: var(--font-h); font-size: 2.2rem; font-weight: 700; color: var(--blue); min-width: 80px; }
+    .riesgo-text { font-size: 0.88rem; color: var(--body); line-height: 1.5; }
+    .riesgo-text strong { color: var(--dark); }
+
+    .problema-text p { color: var(--body); line-height: 1.8; margin-bottom: 1rem; font-size: 0.975rem; }
+    .highlight-box {
+      background: rgba(0,119,182,0.05);
+      border-left: 3px solid var(--blue);
+      border-radius: 0 var(--radius) var(--radius) 0;
+      padding: 1rem 1.2rem;
+      font-size: 0.88rem; color: var(--body); line-height: 1.6;
+      margin-top: 1.2rem;
+    }
+    .highlight-box strong { color: var(--blue); }
+
+    /* ── FEATURES ── */
+    .features-wrap { background: var(--off); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+    .features-inner { max-width: 1280px; margin: 0 auto; padding: 6rem 3rem; }
+    .features-header { text-align: center; margin-bottom: 3.5rem; }
+    .features-header .subtitle { margin: 0 auto; }
+
+    .features-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2rem; }
+    .feat-card {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.8rem;
+      box-shadow: var(--shadow);
+      transition: transform 0.25s, box-shadow 0.25s, border-color 0.25s;
+      position: relative; overflow: hidden;
+    }
+    .feat-card::before {
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      background: linear-gradient(90deg, var(--blue), var(--sky));
+      opacity: 0; transition: opacity 0.3s;
+    }
+    .feat-card:hover { transform: translateY(-6px); box-shadow: var(--shadow-lg); border-color: rgba(0,119,182,0.25); }
+    .feat-card:hover::before { opacity: 1; }
+
+    .feat-icon-wrap {
+      width: 48px; height: 48px; border-radius: 12px;
+      background: linear-gradient(135deg, rgba(0,119,182,0.1), rgba(0,180,216,0.1));
+      border: 1px solid rgba(0,119,182,0.15);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.4rem; margin-bottom: 1.1rem;
+    }
+    .feat-card h3 { font-family: var(--font-h); font-size: 1.05rem; font-weight: 600; color: var(--dark); margin-bottom: 0.5rem; }
+    .feat-card p { font-size: 0.85rem; color: var(--muted); line-height: 1.65; }
+
+    /* ── COMO FUNCIONA ── */
+    .steps-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; position: relative; margin-top: 3.5rem; }
+    .steps-grid::after {
+      content: ''; position: absolute;
+      top: 32px; left: calc(12.5% + 24px); right: calc(12.5% + 24px);
+      height: 1px; background: var(--border);
+      z-index: 0;
+    }
+    .step { text-align: center; padding: 0 1.2rem; position: relative; z-index: 1; }
+    .step-num {
+      width: 64px; height: 64px; border-radius: 50%;
+      background: white; border: 2px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 1.2rem;
+      font-family: var(--font-h); font-size: 1.3rem; font-weight: 700; color: var(--blue);
+      box-shadow: var(--shadow);
+      transition: background 0.3s, border-color 0.3s, transform 0.3s;
+    }
+    .step:hover .step-num { background: var(--blue); color: white; border-color: var(--blue); transform: scale(1.08); }
+    .step h4 { font-family: var(--font-h); font-size: 0.95rem; font-weight: 600; color: var(--dark); margin-bottom: 0.4rem; }
+    .step p { font-size: 0.82rem; color: var(--muted); line-height: 1.55; }
+
+    /* ── TECNOLOGIA ── */
+    .tech-wrap { background: var(--dark); padding: 6rem 3rem; }
+    .tech-inner { max-width: 1280px; margin: 0 auto; }
+    .tech-header { margin-bottom: 3.5rem; }
+    .tech-header .tag { color: var(--cyan); }
+    .tech-header .tag::before { background: var(--cyan); }
+    .tech-header h2.title { color: var(--white); }
+    .tech-header .subtitle { color: #8AAFCA; }
+
+    .tech-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+    .tech-card {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px; padding: 1.5rem;
+      display: flex; gap: 1rem;
+      transition: border-color 0.25s, background 0.25s;
+    }
+    .tech-card:hover { border-color: rgba(0,180,216,0.4); background: rgba(0,180,216,0.05); }
+    .tech-icon-wrap {
+      width: 44px; height: 44px; flex-shrink: 0; border-radius: 10px;
+      background: rgba(0,180,216,0.12); border: 1px solid rgba(0,180,216,0.2);
+      display: flex; align-items: center; justify-content: center; font-size: 1.3rem;
+    }
+    .tech-card h4 { font-size: 0.95rem; font-weight: 600; color: white; margin-bottom: 0.3rem; }
+    .tech-card p { font-size: 0.8rem; color: #8AAFCA; line-height: 1.5; }
+    .tech-badge {
+      display: inline-block; margin-top: 0.4rem;
+      background: rgba(0,180,216,0.15); border: 1px solid rgba(0,180,216,0.25);
+      border-radius: 100px; padding: 0.15rem 0.6rem;
+      font-size: 0.68rem; font-weight: 600; color: var(--cyan); letter-spacing: 0.05em;
+    }
+
+    /* ── NORMATIVIDAD ── */
+    .norm-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; margin-top: 2rem; }
+    .norm-card {
+      background: var(--white); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 1.3rem 1.5rem;
+      display: flex; gap: 1rem; align-items: flex-start;
+      box-shadow: var(--shadow);
+    }
+    .norm-tag {
+      background: rgba(0,119,182,0.1); color: var(--blue);
+      border-radius: 8px; padding: 0.4rem 0.7rem;
+      font-size: 0.72rem; font-weight: 700; white-space: nowrap;
+      flex-shrink: 0; letter-spacing: 0.02em; border: 1px solid rgba(0,119,182,0.2);
+    }
+    .norm-text { font-size: 0.84rem; color: var(--body); line-height: 1.55; }
+    .norm-text strong { color: var(--dark); }
+
+    /* ── MODELO ── */
+    .modelo-wrap { background: var(--off); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+    .modelo-inner-grid { max-width: 1280px; margin: 0 auto; padding: 6rem 3rem; display: grid; grid-template-columns: 1fr 1fr; gap: 5rem; align-items: start; }
+
+    .pricing-card {
+      background: var(--white); border: 2px solid var(--blue);
+      border-radius: 20px; padding: 2.5rem;
+      box-shadow: 0 8px 48px rgba(0,119,182,0.15);
+      position: relative; overflow: hidden;
+    }
+    .pricing-card::before {
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px;
+      background: linear-gradient(90deg, var(--blue), var(--sky));
+    }
+    .pricing-popular {
+      position: absolute; top: 1.2rem; right: 1.2rem;
+      background: var(--blue); color: white;
+      font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+      padding: 0.25rem 0.7rem; border-radius: 100px;
+    }
+    .pricing-label { font-size: 0.78rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.5rem; }
+    .pricing-amount { font-family: var(--font-h); font-size: 3.5rem; font-weight: 700; color: var(--dark); line-height: 1; }
+    .pricing-amount span { font-size: 1.1rem; font-weight: 400; color: var(--muted); }
+    .pricing-period { font-size: 0.85rem; color: var(--muted); margin: 0.4rem 0 1.5rem; }
+    .pricing-divider { height: 1px; background: var(--border); margin: 1.5rem 0; }
+    .pricing-features { list-style: none; display: flex; flex-direction: column; gap: 0.7rem; }
+    .pricing-features li { display: flex; align-items: flex-start; gap: 0.7rem; font-size: 0.88rem; color: var(--body); line-height: 1.4; }
+    .check { width: 18px; height: 18px; border-radius: 50%; background: rgba(10,152,86,0.1); border: 1px solid rgba(10,152,86,0.3); display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 0.65rem; color: var(--green); margin-top: 1px; }
+
+    .modelo-text p { color: var(--body); line-height: 1.8; margin-bottom: 1rem; font-size: 0.975rem; }
+    .b2b-card {
+      background: var(--dark); border-radius: 14px; padding: 1.5rem;
+      margin-top: 1.5rem;
+    }
+    .b2b-card h4 { font-family: var(--font-h); font-weight: 600; color: white; margin-bottom: 0.4rem; }
+    .b2b-card p { font-size: 0.84rem; color: #8AAFCA; line-height: 1.6; }
+    .b2b-tag { display: inline-block; background: rgba(72,202,228,0.15); color: var(--cyan); border-radius: 100px; padding: 0.2rem 0.7rem; font-size: 0.72rem; font-weight: 600; margin-bottom: 0.5rem; }
+
+    /* ── CTA ── */
+    .cta-section {
+      background: linear-gradient(135deg, var(--dark) 0%, #0D3855 100%);
+      padding: 7rem 3rem; text-align: center;
+      position: relative; overflow: hidden;
+    }
+    .cta-section::before {
+      content: '';
+      position: absolute; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg width='40' height='40' viewBox='0 0 40 40' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none'%3E%3Cg fill='%230077B6' fill-opacity='0.08'%3E%3Cpath d='M18 2h4v36h-4zM2 18h36v4H2z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+      pointer-events: none;
+    }
+    .cta-section .tag { color: var(--cyan); justify-content: center; }
+    .cta-section .tag::before { background: var(--cyan); }
+    .cta-section h2.title { color: white; margin: 0.5rem auto 1rem; max-width: 700px; }
+    .cta-section .subtitle { color: #8AAFCA; margin: 0 auto 2.5rem; }
+    .cta-actions { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+
+    /* ── FOOTER ── */
+    footer {
+      background: var(--dark); border-top: 1px solid rgba(255,255,255,0.07);
+      padding: 2rem 3rem;
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;
+    }
+    .footer-brand { font-family: var(--font-h); font-size: 1.1rem; font-weight: 700; color: white; }
+    .footer-brand span { color: var(--sky); }
+    footer p { font-size: 0.8rem; color: #8AAFCA; }
+
+    /* ── REVEAL ── */
+    .reveal { opacity: 0; transform: translateY(28px); transition: opacity 0.65s ease, transform 0.65s ease; }
+    .reveal.in { opacity: 1; transform: translateY(0); }
+    .d1 { transition-delay: 0.1s; } .d2 { transition-delay: 0.2s; } .d3 { transition-delay: 0.3s; }
+    .d4 { transition-delay: 0.4s; } .d5 { transition-delay: 0.5s; } .d6 { transition-delay: 0.6s; }
+
+    @keyframes fadeUp { from { opacity:0; transform: translateY(24px); } to { opacity:1; transform:translateY(0); } }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 1024px) {
+      .hero { grid-template-columns: 1fr; max-width: 100%; }
+      .hero-right { display: none; }
+      .problema-grid, .modelo-inner-grid { grid-template-columns: 1fr; gap: 3rem; }
+      .features-grid, .tech-grid { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 768px) {
+      nav { padding: 0 1.5rem; }
+      .nav-links, .nav-cta { display: none; }
+      .hero { padding: 4rem 1.5rem 3rem; }
+      .section, .section-sm, .features-inner, .modelo-inner-grid, .tech-wrap { padding: 4rem 1.5rem; }
+      .features-grid, .tech-grid, .norm-grid { grid-template-columns: 1fr; }
+      .steps-grid { grid-template-columns: 1fr 1fr; }
+      .steps-grid::after { display: none; }
+      .stats-strip { grid-template-columns: 1fr; }
+      .stat-block { border-right: none; border-bottom: 1px solid rgba(255,255,255,0.15); }
+      footer { flex-direction: column; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ECG TOP BAR -->
+  <div class="ecg-wrap" aria-hidden="true">
+    <svg viewBox="0 0 800 48" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+      <polyline points="0,24 60,24 80,24 90,8 100,40 110,6 120,42 130,24 160,24 220,24 240,24 250,8 260,40 270,6 280,42 290,24 320,24 380,24 400,24 410,8 420,40 430,6 440,42 450,24 480,24 540,24 560,24 570,8 580,40 590,6 600,42 610,24 640,24 700,24 720,24 730,8 740,40 750,6 760,42 770,24 800,24"
+        stroke="#00B4D8" stroke-width="1.5" fill="none" opacity="0.7"/>
+    </svg>
+  </div>
+
+  <!-- NAV -->
+  <nav>
+    <a href="#" class="nav-brand">
+      <div class="nav-logo-mark">D</div>
+      <span class="nav-name">Dia<span>Control</span></span>
+    </a>
+    <ul class="nav-links">
+      <li><a href="#problema">Problemática</a></li>
+      <li><a href="#funciones">Funciones</a></li>
+      <li><a href="#como">Proceso</a></li>
+      <li><a href="#tecnologia">Tecnología</a></li>
+      <li><a href="#precio">Precio</a></li>
+    </ul>
+    <a href="#precio" class="nav-cta">Ver precio</a>
+  </nav>
+
+  <!-- HERO -->
+  <div style="background: var(--dark);">
+    <div class="hero">
+      <div class="hero-left">
+        <div class="hero-chip"><span class="chip-dot"></span> InnovaTecNM 2026 · Salud humana</div>
+        <h1 class="hero-title">Prevención inteligente de la <em>diabetes tipo 2</em></h1>
+        <p class="hero-slogan">"día a día mejorando" — DiaControl · Diabetes IA Control</p>
+        <p class="hero-desc">La app que acompaña a personas con riesgo hereditario de diabetes tipo 2, usando inteligencia artificial entrenada con datos médicos verificados por su propio médico de confianza.</p>
+        <div class="hero-actions">
+          <a href="#funciones" class="btn-blue">Explorar funciones</a>
+          <a href="#precio" class="btn-outline">Ver modelo de negocio</a>
+        </div>
+      </div>
+      <div class="hero-right">
+        <div class="medical-card">
+          <div class="card-header">
+            <div class="card-patient">
+              <div class="patient-avatar">👤</div>
+              <div>
+                <div class="patient-name">Paciente en riesgo</div>
+                <div class="patient-sub">Historial familiar · DM2</div>
+              </div>
+            </div>
+            <div class="status-badge"><span class="status-dot"></span> Monitoreo activo</div>
+          </div>
+          <div class="glucose-display">
+            <div class="glucose-label">Glucosa en ayuno</div>
+            <div class="glucose-num">98</div>
+            <div class="glucose-unit">mg/dL</div>
+            <div class="glucose-status">✓ Dentro del rango normal</div>
+          </div>
+          <div class="mini-stats">
+            <div class="mini-stat">
+              <div class="mini-stat-icon">💧</div>
+              <div class="mini-stat-val">6/8</div>
+              <div class="mini-stat-lbl">Vasos agua</div>
+            </div>
+            <div class="mini-stat">
+              <div class="mini-stat-icon">🌙</div>
+              <div class="mini-stat-val">7.5h</div>
+              <div class="mini-stat-lbl">Sueño</div>
+            </div>
+            <div class="mini-stat">
+              <div class="mini-stat-icon">🏃</div>
+              <div class="mini-stat-val">30min</div>
+              <div class="mini-stat-lbl">Ejercicio</div>
+            </div>
+          </div>
+          <div class="alert-strip">
+            <span class="alert-icon">🔔</span>
+            <span>Recuerda tomar tu metformina · hace 2 horas</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TRUST BAND -->
+  <div class="trust-band">
+    <div class="trust-item"><span class="trust-icon">🔒</span> Datos cifrados LFPDPPP</div>
+    <div class="trust-item"><span class="trust-icon">🏥</span> Validado por médico tratante</div>
+    <div class="trust-item"><span class="trust-icon">🤖</span> IA entrenada con fuentes médicas</div>
+    <div class="trust-item"><span class="trust-icon">📱</span> iOS y Android</div>
+    <div class="trust-item"><span class="trust-icon">🇲🇽</span> Hecho en México</div>
+  </div>
+
+  <!-- STATS -->
+  <div class="stats-strip">
+    <div class="stat-block reveal">
+      <span class="stat-num counting" data-target="14.4" data-dec="1">0</span><span style="color:white;font-size:1.8rem;font-family:var(--font-h)">millones </span>
+      <p class="stat-desc">de adultos mexicanos tienen diabetes — ENSANUT 2021-2024</p>
+    </div>
+    <div class="stat-block reveal d2">
+      <span class="stat-num counting" data-target="112577" data-sep="true">0</span>
+      <p class="stat-desc">fallecimientos por diabetes mellitus en México en 2024 — INEGI</p>
+    </div>
+    <div class="stat-block reveal d4">
+      <span class="stat-num counting" data-target="5.4 " data-dec="1">0</span><span style="color:white;font-size:1.8rem;font-family:var(--font-h)">millones</span>
+      <p class="stat-desc">de adultos en situación de prediabetes sin saberlo</p>
+    </div>
+  </div>
+
+  <!-- PROBLEMA -->
+  <section id="problema">
+    <div class="section problema-grid">
+      <div class="problema-text reveal">
+        <div class="tag">El problema</div>
+        <h2 class="title">Millones en riesgo sin <em>orientación</em></h2>
+        <p>La diabetes tipo 2 tiene un componente hereditario determinante. Quienes tienen familiares con diabetes pueden estar en riesgo sin herramientas accesibles para prevenirla.</p>
+        <p>Solo el <strong>12.2%</strong> de la población accede a una prueba de tamizaje y únicamente el <strong>35%</strong> de los diagnosticados logra un control glucémico adecuado, a pesar de que la prevención es posible con los hábitos correctos.</p>
+        <div class="highlight-box">
+          <strong>DiaControl no diagnostica ni receta.</strong> Su función es acompañar, informar y motivar al paciente en riesgo para que adopte hábitos preventivos antes de que la enfermedad se desarrolle.
+        </div>
+      </div>
+      <div class="riesgo-cards reveal d2">
+        <div class="riesgo-card">
+          <span class="riesgo-num">50%</span>
+          <p class="riesgo-text"><strong>de la probabilidad</strong> de desarrollar DM2 se explica por historia familiar directa</p>
+        </div>
+        <div class="riesgo-card">
+          <span class="riesgo-num">2–3×</span>
+          <p class="riesgo-text">más riesgo si tienes <strong>un familiar directo</strong> con diabetes tipo 2</p>
+        </div>
+        <div class="riesgo-card">
+          <span class="riesgo-num">6×</span>
+          <p class="riesgo-text">mayor riesgo cuando <strong>dos o más familiares</strong> cercanos padecen la enfermedad</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <div class="features-wrap" id="funciones">
+    <div class="features-inner">
+      <div class="features-header reveal">
+        <div class="tag">Funcionalidades</div>
+        <h2 class="title">Todo en una sola <em>aplicación</em></h2>
+        <p class="subtitle">Seis módulos diseñados para acompañar al paciente en riesgo de forma integral, continua y motivadora.</p>
+      </div>
+      <div class="features-grid">
+        <div class="feat-card reveal d1">
+          <div class="feat-icon-wrap">🧬</div>
+          <h3>Predicción de riesgo</h3>
+          <p>IA analiza tu perfil personal, estilo de vida e historial familiar para estimar tu nivel de riesgo de desarrollar diabetes tipo 2 y evolucionar ese pronóstico en el tiempo.</p>
+        </div>
+        <div class="feat-card reveal d2">
+          <div class="feat-icon-wrap">🤖</div>
+          <h3>Asistente IA de alimentos</h3>
+          <p>Consulta en segundos cuánta azúcar tiene el alimento que estás a punto de consumir. Orientación nutricional basada en fuentes médicas verificadas, sin reemplazar al nutriólogo.</p>
+        </div>
+        <div class="feat-card reveal d3">
+          <div class="feat-icon-wrap">📋</div>
+          <h3>Monitoreo continuo</h3>
+          <p>Registra manualmente glucosa, medicamentos, alimentación y actividad física en un solo lugar. Historial organizado y disponible para ti y tu médico.</p>
+        </div>
+        <div class="feat-card reveal d4">
+          <div class="feat-icon-wrap">🌱</div>
+          <h3>Gamificación de hábitos</h3>
+          <p>Registra tu agua y una plantita crece contigo. Registra tu sueño y un animal te refleja la calidad de tu descanso. Motivación visual y divertida para no abandonar los hábitos.</p>
+        </div>
+        <div class="feat-card reveal d5">
+          <div class="feat-icon-wrap">🔔</div>
+          <h3>Alertas inteligentes</h3>
+          <p>Recordatorios personalizados para tomar agua, medicamentos y no olvidar tu chequeo médico. Acceso rápido a emergencias y alerta a familiar designado.</p>
+        </div>
+        <div class="feat-card reveal d6">
+          <div class="feat-icon-wrap">👨‍⚕️</div>
+          <h3>Portal médico privado</h3>
+          <p>Tu médico de confianza accede de forma segura y cifrada al historial completo del paciente para dar seguimiento entre consultas y detectar tendencias.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CÓMO FUNCIONA -->
+  <section id="como">
+    <div class="section">
+      <div class="reveal" style="text-align:center;">
+        <div class="tag" style="justify-content:center;">Proceso</div>
+        <h2 class="title">¿Cómo <em>funciona</em> DiaControl?</h2>
+        <p class="subtitle" style="margin:0 auto;">Un flujo claro, simple y seguro desde el primer día de uso.</p>
+      </div>
+      <div class="steps-grid">
+        <div class="step reveal d1">
+          <div class="step-num">1</div>
+          <h4>Crea tu perfil al registrate en tu cita medica</h4>
+          <p>Se te asigna una cuenta para la app movil</p>
+        </div>
+        <div class="step reveal d2">
+          <div class="step-num">2</div>
+          <h4>Validación médica</h4>
+          <p>Tu médico de confianza verifica y valida los datos clínicos para que la IA trabaje con información confiable.</p>
+        </div>
+        <div class="step reveal d3">
+          <div class="step-num">3</div>
+          <h4>IA te acompaña</h4>
+          <p>Recibe tu perfil de riesgo, recomendaciones personalizadas y orientación nutricional cada día.</p>
+        </div>
+        <div class="step reveal d4">
+          <div class="step-num">4</div>
+          <h4>Mejora continua</h4>
+          <p>El modelo aprende de tus datos acumulados y el médico monitorea tu evolución entre consultas.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TECNOLOGÍA -->
+  <div class="tech-wrap" id="tecnologia">
+    <div class="tech-inner">
+      <div class="tech-header reveal">
+        <div class="tag">Stack tecnológico</div>
+        <h2 class="title">Tecnología <em>de vanguardia</em> al servicio de la salud</h2>
+        <p class="subtitle">Tres tecnologías núcleo más herramientas complementarias para un sistema robusto, seguro y escalable.</p>
+      </div>
+      <div class="tech-grid">
+        <div class="tech-card reveal d1">
+          <div class="tech-icon-wrap">📱</div>
+          <div>
+            <h4>Flutter</h4>
+            <p>Desarrollo multiplataforma iOS y Android desde un solo código. Interfaz fluida y moderna.</p>
+            <span class="tech-badge">NÚCLEO</span>
+          </div>
+        </div>
+        <div class="tech-card reveal d2">
+          <div class="tech-icon-wrap">🔥</div>
+          <div>
+            <h4>Firebase</h4>
+            <p>Base de datos en tiempo real, autenticación segura y almacenamiento cifrado en la nube.</p>
+            <span class="tech-badge">NÚCLEO</span>
+          </div>
+        </div>
+        <div class="tech-card reveal d3">
+          <div class="tech-icon-wrap">🧠</div>
+          <div>
+            <h4>Inteligencia Artificial / ML</h4>
+            <p>Algoritmos de aprendizaje supervisado entrenados con datos médicos verificados sobre DM2.</p>
+            <span class="tech-badge">NÚCLEO</span>
+          </div>
+        </div>
+        
+        <div class="tech-card reveal d5">
+          <div class="tech-icon-wrap">💬</div>
+          <div>
+            <h4>IA Conversacional</h4>
+            <p>Asistente entrenado exclusivamente con fuentes médicas confiables sobre diabetes tipo 2.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- NORMATIVIDAD -->
+      <div style="margin-top:4rem;" class="reveal">
+        <div class="tag" style="color:var(--cyan);"><span style="width:20px;height:2px;background:var(--cyan);border-radius:2px;display:inline-block;margin-right:0.5rem;"></span>Normatividad aplicable</div>
+        <h3 style="font-family:var(--font-h);font-size:1.4rem;color:white;margin-bottom:1rem;">Cumplimiento regulatorio</h3>
+      </div>
+      <div class="norm-grid">
+        <div class="norm-card reveal d1">
+          <div class="norm-tag">NOM-024</div>
+          <p class="norm-text"><strong>SSA3-2012</strong> — Sistemas de información de registro electrónico para la salud. Criterios de interoperabilidad y confidencialidad.</p>
+        </div>
+        <div class="norm-card reveal d2">
+          <div class="norm-tag">NOM-004</div>
+          <p class="norm-text"><strong>SSA3-2012</strong> — Criterios del expediente clínico en México para prestadores de servicios de salud.</p>
+        </div>
+        <div class="norm-card reveal d3">
+          <div class="norm-tag">LFPDPPP</div>
+          <p class="norm-text">Los datos de salud son <strong>datos sensibles</strong> con el nivel más alto de protección, requiriendo consentimiento explícito.</p>
+        </div>
+        <div class="norm-card reveal d4">
+          <div class="norm-tag">COFEPRIS / INAI</div>
+          <p class="norm-text">Supervisión del cumplimiento de normativas sanitarias y <strong>protección de datos personales</strong>.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODELO DE NEGOCIO -->
+  <div class="modelo-wrap" id="precio">
+    <div class="modelo-inner-grid">
+      <div class="modelo-text reveal">
+        <div class="tag">Modelo de negocio</div>
+        <h2 class="title">Accesible para <em>todos</em></h2>
+        <p>DiaControl rompe con los modelos de suscripción. No pagas mensualidades ni versiones premium. El acceso se activa en cada consulta médica a un costo mínimo.</p>
+        <p>El médico lo prescribe en la receta. El paciente lo activa. Sin barreras económicas para cuidar la salud preventiva.</p>
+        <div class="b2b-card">
+          <span class="b2b-tag">B2B — Etapa futura</span>
+          <h4>Licencias institucionales</h4>
+          <p>A mediano plazo, DiaControl estará disponible para clínicas privadas, hospitales y programas de salud pública mediante licencias mensuales por institución.</p>
+        </div>
+      </div>
+      <div class="pricing-card reveal d3">
+        <span class="pricing-popular">Modelo principal</span>
+        <div class="pricing-label">Precio de activación</div>
+        <div class="pricing-amount">$40<span>MXN</span></div>
+        <div class="pricing-period">Por receta médica · Pago único por ciclo de consulta</div>
+        <div class="pricing-divider"></div>
+        <ul class="pricing-features">
+          <li><div class="check">✓</div> Acceso completo a todos los módulos</li>
+          <li><div class="check">✓</div> IA de predicción de riesgo personalizada</li>
+          <li><div class="check">✓</div> Asistente de alimentos ilimitado</li>
+          <li><div class="check">✓</div> Portal de seguimiento para el médico tratante</li>
+          <li><div class="check">✓</div> Alertas y recordatorios inteligentes</li>
+          <li><div class="check">✓</div> Gamificación: plantita de agua + animal de sueño</li>
+          <li><div class="check">✓</div> Acceso rápido a emergencias y familiar</li>
+          <li><div class="check">✓</div> Sin suscripciones · Sin cobros ocultos</div></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- CTA FINAL -->
+  <div class="cta-section">
+    <div class="tag">InnovaTecNM 2026</div>
+    <h2 class="title reveal">Un proyecto que <em>cambia vidas</em></h2>
+    <p class="subtitle reveal d2">DiaControl está en desarrollo para hacer que la prevención de la diabetes tipo 2 sea accesible, inteligente y motivadora para millones de mexicanos en riesgo.</p>
+    <div class="cta-actions reveal d3">
+      <a href="#funciones" class="btn-blue">Ver funciones</a>
+      <a href="#tecnologia" class="btn-outline">Tecnología</a>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer>
+    <div class="footer-brand">Dia<span>Control</span></div>
+    <p>InnovaTecNM 2026 · Instituto Tecnológico Superior de la Región de los Llanos · TecNM</p>
+    <p>Tecnologías para la salud humana · Categoría: IA y análisis de datos</p>
+  </footer>
+
+  <script>
+    // SCROLL REVEAL
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('in'); });
+    }, { threshold: 0.12 });
+    document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+
+    // COUNTER
+    function animateCount(el) {
+      const target = parseFloat(el.dataset.target);
+      const dec = parseInt(el.dataset.dec || 0);
+      const sep = el.dataset.sep === 'true';
+      const dur = 2200;
+      const start = performance.now();
+      const run = (now) => {
+        const p = Math.min((now - start) / dur, 1);
+        const ease = 1 - Math.pow(1 - p, 3);
+        const val = ease * target;
+        el.textContent = sep ? Math.round(val).toLocaleString('es-MX') : val.toFixed(dec);
+        if (p < 1) requestAnimationFrame(run);
+        else el.textContent = sep ? Math.round(target).toLocaleString('es-MX') : target.toFixed(dec);
+      };
+      requestAnimationFrame(run);
+    }
+    const cio = new IntersectionObserver(entries => {
+      entries.forEach(e => { if (e.isIntersecting) { animateCount(e.target); cio.unobserve(e.target); } });
+    }, { threshold: 0.5 });
+    document.querySelectorAll('.counting').forEach(el => cio.observe(el));
+
+    // NAV HIGHLIGHT
+    const secs = document.querySelectorAll('section[id], div[id]');
+    const navAs = document.querySelectorAll('.nav-links a');
+    window.addEventListener('scroll', () => {
+      let cur = '';
+      secs.forEach(s => { if (window.scrollY >= s.offsetTop - 120) cur = s.id; });
+      navAs.forEach(a => { a.style.color = a.getAttribute('href') === '#' + cur ? 'var(--blue)' : ''; });
+    });
+  </script>
+</body>
+</html>
